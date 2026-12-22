@@ -6113,8 +6113,10 @@ const load=async a=>Promise.all(SK.map(async k=>buf[k]=await a.decodeAudioData(b
 function tone(a,dst,n,at,len){const k=SK.reduce((x,y)=>Math.abs(y-n.m)<Math.abs(x-n.m)?y:x), s=a.createBufferSource(), v=a.createGain();
   s.buffer=buf[k];s.playbackRate.value=2**((n.m-k)/12);const p=n.v**1.6*(n.h===2?.75:1);
   v.gain.setValueAtTime(p,at);v.gain.setValueAtTime(p,at+len);v.gain.setTargetAtTime(0,at+len,.09);s.connect(v).connect(dst);s.start(at);s.stop(at+len+.7);return{s,v}}
-function click(a,dst,at,hi){const s=a.createOscillator(),v=a.createGain();s.frequency.value=hi?1600:1100;v.gain.setValueAtTime(.25,at);v.gain.exponentialRampToValueAtTime(.001,at+.05);s.connect(v).connect(dst);s.start(at);s.stop(at+.06);return{s,v}}
+function click(a,dst,at,hi){const s=a.createOscillator(),v=a.createGain();s.frequency.value=hi?1600:1100;v.gain.setValueAtTime(.15,at);v.gain.exponentialRampToValueAtTime(.001,at+.05);s.connect(v).connect(dst);s.start(at);s.stop(at+.06);return{s,v}}
 let master;
+/* overall loudness: IN drives the compressor (denser), OUT is plain volume; check with player.loudness(), the peak must stay below 1 */
+function bus(a,IN=1.6,OUT=1.6){const i=a.createGain(),c=a.createDynamicsCompressor(),o=a.createGain();i.gain.value=IN;o.gain.value=OUT;i.connect(c).connect(o).connect(a.destination);return i}
 const hush=()=>{voices.forEach(({s,v})=>{try{v.gain.cancelScheduledValues(0);v.gain.setTargetAtTime(0,ac.currentTime,.03);s.stop(ac.currentTime+.15)}catch{}});voices=[]};
 const now=()=>playing?p0+Math.max(0,ac.currentTime-c0)*rate:pos;
 const BEAT=D.beat*S8, barS=D.bar*S8;
@@ -6127,7 +6129,7 @@ function pump(){ if(!playing)return; const t=now(), end=loop?lb*barS:END, ahead=
 }
 const label=s=>{$('playt').textContent=s;$('play').setAttribute('aria-label',s)};
 async function toggle(on=!playing){
-  if(on){ if(!ac){label('载入…');document.body.classList.add('loading');if(navigator.audioSession)navigator.audioSession.type='playback';ac=new(window.AudioContext||webkitAudioContext)();ac.resume();master=ac.createDynamicsCompressor();const v=ac.createGain();v.gain.value=.9;v.connect(master);master.connect(ac.destination);const m=master;master=v;await load(ac);document.body.classList.remove('loading')}
+  if(on){ if(!ac){label('载入…');document.body.classList.add('loading');if(navigator.audioSession)navigator.audioSession.type='playback';ac=new(window.AudioContext||webkitAudioContext)();ac.resume();master=bus(ac);await load(ac);document.body.classList.remove('loading')}
     await ac.resume(); if(loop&&(pos<(la-1)*barS||pos>=lb*barS-.01))pos=(la-1)*barS; playing=true;rebase(pos)}
   else{pos=now();playing=false;if(ac)hush()}
   label(playing?'暂停':'播放');document.body.classList.toggle('playing',playing);
@@ -6166,7 +6168,10 @@ setInterval(pump,25);(function f(){if(playing)show();requestAnimationFrame(f)})(
 /* ---------- hooks for tools/make_video.py and tests ---------- */
 window.player={END,N,HANDS,now,
   hidden:()=>N.filter(n=>{const v=views.find(v=>!v.h||v.h===n.h);if(!v)return false;const x=keyX(n.m),l=v.cam(n.t);return x-WHITE/2<l-1||x+WHITE/2>l+v.w/v.s+1}).length,       // strokes outside the picture
-  renderAt(t){pos=t;show()},toggle,async wav(speed){
+  renderAt(t){pos=t;show()},toggle,
+  async loudness(from,to,...g){const a=new OfflineAudioContext(1,(to-from+1)*44100,44100);await load(a);const v=bus(a,...g);N.forEach(n=>n.v&&n.t>=from&&n.t<to&&tone(a,v,n,n.t-from,n.end-n.t));
+    const d=(await a.startRendering()).getChannelData(0);let p=0,s=0;for(const x of d){p=Math.max(p,Math.abs(x));s+=x*x}return{peak:+p.toFixed(2),rms_dB:+(10*Math.log10(s/d.length)).toFixed(1)}},
+  async wav(speed){
   const tail=2,a=new OfflineAudioContext(1,Math.ceil((END/speed+tail)*44100),44100);await load(a);const v=a.createGain();v.gain.value=.5;v.connect(a.destination);
   N.forEach(n=>n.v&&tone(a,v,n,n.t/speed,(n.end-n.t)/speed));const d=(await a.startRendering()).getChannelData(0);let pk=0;for(const x of d)pk=Math.max(pk,Math.abs(x));
   const i=new Int16Array(d.length);for(let j=0;j<d.length;j++)i[j]=d[j]/pk*29000;const u=new Uint8Array(i.buffer);let s='';for(let j=0;j<u.length;j+=32768)s+=String.fromCharCode(...u.subarray(j,j+32768));return btoa(s)}};
