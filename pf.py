@@ -2,6 +2,7 @@
 
   new <song>             start a song: songs/<song>/ with source/ for the photos and a score.py to fill in
   build <song>           validate score.py, work out the fingering, engrave the PDF, assemble the player, check the hands
+  player <song>          only put the player page together again, after a change in tools/player/ (seconds)
   check <song>           open the built player in Chrome and test it; render the PDF pages to output/work/ for proof-reading
   video <song> [speed%]  export an MP4 (default 70)
   site                   rebuild docs/ (GitHub Pages) from every built song with PUBLISH = True
@@ -29,6 +30,10 @@ def main(cmd="help", *args):
     elif cmd == "build":
         import build
         build.build(*args)
+    elif cmd == "player":
+        from engrave import write_player
+        from notation import load
+        write_player(load(*args))
     elif cmd == "check":
         import check
         check.check(*args)

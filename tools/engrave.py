@@ -58,8 +58,12 @@ def engrave(T, final, hands):
     data = dict(title=T.TITLE, by=" · ".join(filter(None, (T.COMPOSER, T.ARRANGER))), tempo=T.TEMPO, bar=T.bar, bars=len(T.RH), beat=8 // T.BEAT_TYPE, notes=notes, pos=pos)
     (work / "player-data.json").write_text(json.dumps(data, separators=(",", ":")))
     (work / "player-sheet.html").write_text("".join(f'<div class="page">{p}</div>' for p in pages), encoding="utf-8")
-    (T.out / f"{T.name}-player.html").write_text(player_html(T), encoding="utf-8")
+    write_player(T)
     print("wrote", T.out, "| pages", len(pages), "| notes", len(notes))
+
+
+def write_player(T):
+    (T.out / f"{T.name}-player.html").write_text(player_html(T), encoding="utf-8")
 
 
 def player_html(T, head="", nav=""):

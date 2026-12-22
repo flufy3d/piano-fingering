@@ -4,19 +4,42 @@ const S8=30/D.tempo;                       // seconds per eighth at 100 %
 const END=D.bars*D.bar*S8, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const N=D.notes.map(([t,d,m,f,h,v,ring])=>({t:t*S8,off:(t+d)*S8,m,f,h,v,end:(t+(ring||d))*S8})).sort((a,b)=>a.t-b.t||a.m-b.m);
 
-/* ---------- visible part of the keyboard, millimetres ---------- */
-let k0,k1,X0,X1; const Y0=38, Y1=292, KEYH=150, BH=95;
-function range(h){const m=N.filter(n=>!h||n.h===h).map(n=>n.m), min=h?17:27; k0=whiteIndex(Math.min(...m))-(h?2:3);k1=whiteIndex(Math.max(...m))+(h?2:3);
-  while(k1-k0<min){k0--; if(k1-k0<min)k1++} X0=k0*WHITE;X1=(k1+1)*WHITE}
-range(0);
-
 const HANDS=[1,2].map(h=>HandModel.plan(N,h,END,keyX,isBlack)).filter(h=>h.ev.length);
 
 /* ---------- drawing ---------- */
 const cv=$('c'), g=cv.getContext('2d'), off=document.createElement('canvas'), o=off.getContext('2d');
-let sc=1, ox=0, oy=0, cw=0, ch=0, dpr=1, only=0;
-function size(){const r=cv.parentNode.getBoundingClientRect(); dpr=Math.min(2,devicePixelRatio||1); cw=r.width; ch=r.height;
-  cv.width=off.width=cw*dpr; cv.height=off.height=ch*dpr; sc=Math.min(cw/(X1-X0),ch/(Y1-Y0)*1.16); ox=(cw-(X1-X0)*sc)/2; oy=0}
+let Y0=38; const KEYH=150, BH=95, ARM=232;            // ARM: how far down a picture reaches, from the keys to just past the wrist
+let sc=1, ox=0, oy=0, ch=0, dpr=1, only=0, k0,k1,X0,X1, views=[], tall=false;
+const upright=matchMedia('(max-width:700px) and (orientation:portrait)');
+const span=h=>{const m=N.filter(n=>!h||n.h===h).map(n=>whiteIndex(n.m));return[Math.min(...m),Math.max(...m)]};
+/* One view = one keyboard on the canvas. Normally a single one; on an upright phone each hand gets its own, right above left like the staves. */
+function size(){
+  const box=$('view').getBoundingClientRect(), cw=box.width, A=box.height; let H; tall=upright.matches;
+  if(tall){
+    const hs=only?[only]:HANDS.map(h=>h.h), keys=hs.map(h=>{const[a,b]=span(h);return clamp(b-a+3,14,only?16:20)}), most=(A-clamp(A*.31,112,230))/hs.length;
+    const s=Math.min(cw/(Math.max(...keys)*WHITE),most/172), n=cw/s/WHITE, rh=Math.min(most,ARM*s); H=rh*hs.length;      // a short screen shows more keys rather than half a hand
+    views=hs.map((h,i)=>({h,x:0,y:i*rh,w:cw,ht:rh,s,cam:camera(h,n)}));
+  }else{
+    let[a,b]=span(only); const min=only?17:27; a-=only?2:3;b+=only?2:3; while(b-a<min){a--;if(b-a<min)b++}
+    const w=(b-a+1)*WHITE, room=A-clamp(A*.44,96,320), s=Math.min(cw/w,room/196), left=a*WHITE-(cw/s-w)/2; H=Math.min(room,(ARM+26)*s);
+    views=[{h:only,x:0,y:0,w:cw,ht:H,s,cam:()=>left,a,b}];
+  }
+  $('stage').style.height=H+'px'; dpr=Math.min(tall?3:2,devicePixelRatio||1);
+  cv.width=off.width=Math.round(cw*dpr); cv.height=off.height=Math.round(H*dpr);
+}
+/* left edge of an n-key window: still when the hand's whole range fits, otherwise a slow pan that is ready before the hand gets there */
+const cams={};
+function camera(h,n){
+  const[a,b]=span(h), w=n*WHITE; if(b-a+1<=n)return()=>((a+b+1)*WHITE-w)/2;
+  const key=h+'/'+n, HZ=5; if(!cams[key]){
+    const F=Math.ceil(END*HZ)+2, ns=N.filter(q=>q.h===h), raw=[]; let last=null;
+    for(let k=0;k<F;k++){const t=k/HZ, x=ns.filter(q=>q.t>t-1&&q.t<t+3).map(q=>keyX(q.m)); if(x.length)last=(Math.min(...x)+Math.max(...x))/2; raw.push(last)}
+    const first=raw.find(v=>v!==null), lo=(a-1)*WHITE, hi=Math.max(lo,(b+2)*WHITE-w);
+    cams[key]=raw.map((_,k)=>{let s=0,m=0;for(let i=-10;i<=10;i++){const g=Math.exp(-i*i/32);s+=g*(raw[clamp(k+i,0,F-1)]??first);m+=g}return clamp(s/m-w/2,lo,hi)});
+  }
+  const c=cams[key]; return t=>{const u=clamp(t*HZ,0,c.length-1.001),i=Math.floor(u);return c[i]+(c[i+1]-c[i])*(u-i)};
+}
+function look(v,t){sc=v.s;X0=v.cam(t);X1=X0+v.w/sc;ox=v.x;oy=v.y;ch=v.ht;Y0=38+clamp(200-ch/sc,0,12);k0=v.a??Math.floor(X0/WHITE);k1=v.b??Math.ceil(X1/WHITE)-1}
 const ms=c=>c.setTransform(sc*dpr,0,0,sc*dpr,(ox-X0*sc)*dpr,(oy-Y0*sc)*dpr);
 const rr=(c,x,y,w,h,r)=>{c.beginPath();c.roundRect(x,y,w,h,r)};
 const col=h=>h===1?RH:LH;
@@ -37,8 +60,8 @@ function keys(t,poses){
     rr(g,x+2,Y0-9,9.6,BH-Y0+3-(d?0:3),1.5);g.fillStyle=d?col(d.h):'#33353d';g.fill();
   }
 }
-function hints(t){                                       // outline the keys of the next stroke, with the finger to use
-  for(const H of HANDS){ if(only&&H.h!==only)continue;
+function hints(t,h){                                       // outline the keys of the next stroke, with the finger to use
+  for(const H of HANDS){ if(h&&H.h!==h)continue;
     const e=H.ev.find(e=>e.t>t+.001); if(!e||e.t-t>1.1)continue;
     const a=clamp(1.1-(e.t-t),0,.45)/.45;
     for(const n of H.ns.filter(n=>n.t===e.t)){ g.globalAlpha=a; const b=isBlack(n.m), x=keyX(n.m), w=b?13.6:WHITE-1;
@@ -95,9 +118,16 @@ function crease(c,p,from,w,back=0){const a=Math.atan2(p[1]-from[1],p[0]-from[0])
 function nail(c,F,f){const [a,b]=[F[2],F[3]],an=Math.atan2(b[1]-a[1],b[0]-a[0]),w=b[2]*.68;
   c.save();c.translate(b[0]+Math.cos(an)*b[2]*.25,b[1]+Math.sin(an)*b[2]*.25);c.rotate(an);c.beginPath();c.roundRect(-w*1.1,-w,w*1.9,w*2,w*.8);c.fillStyle=NAIL;c.fill();c.strokeStyle=CREASE;c.lineWidth=.7;c.stroke();c.restore()}
 function draw(t){
-  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);ms(g);
-  const ps=HANDS.filter(H=>!only||H.h===only).map(H=>({P:H.at(t),h:H.h,H}));
-  keys(t,ps);hints(t);ps.slice().reverse().forEach(p=>hand(p.P,p.H));
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);
+  for(const v of views){
+    look(v,t); g.save();g.setTransform(dpr,0,0,dpr,0,0);g.beginPath();g.rect(v.x,v.y,v.w,v.ht);g.clip();ms(g);
+    const ps=HANDS.filter(H=>!v.h||H.h===v.h).map(H=>({P:H.at(t),h:H.h,H}));
+    keys(t,ps);hints(t,v.h);ps.slice().reverse().forEach(p=>hand(p.P,p.H));
+    g.setTransform(dpr,0,0,dpr,0,0); const f=Math.min(44,v.ht*.2), y=v.y+v.ht, q=g.createLinearGradient(0,y-f,0,y);      // the arm fades out below the wrist
+    q.addColorStop(0,'rgba(23,71,166,0)');q.addColorStop(1,'rgb(23,71,166)');g.fillStyle=q;g.fillRect(v.x,y-f,v.w,f+1);
+    if(tall&&views.length>1&&v.ht/v.s>176){g.fillStyle='#cfdcf8';g.font='600 13px "PingFang SC","Microsoft YaHei",sans-serif';g.textBaseline='alphabetic';g.textAlign='left';g.fillText(v.h===1?'右手':'左手',v.x+16,y-14)}
+    g.restore();
+  }
 }
 
 /* ---------- sheet: follow the music, zoom so it stays readable on small screens ---------- */
@@ -110,7 +140,7 @@ let vb=[0,0,0,0];
 function follow(t){
   let i=P.findIndex(p=>p.t>t+1e-3);i=i<0?P.length-1:Math.max(0,i-1);const p=P[i],n=P[i+1],s=p.s;
   const u=n&&n.s===s?clamp((t-p.t)/(n.t-p.t),0,1):0, x=p.x+(u?(n.x-p.x)*u:0);
-  const r=sheet.getBoundingClientRect(), H=s.h*1.9, full=boxes[p.p], w=Math.min(full,H*r.width/r.height), y=s.y-s.h*.42;
+  const r=sheet.getBoundingClientRect(), full=boxes[p.p], w=Math.min(full,Math.max(s.h*1.8*r.width/r.height,s.h*(tall?3.1:5))), H=w*r.height/r.width, y=s.y+s.h*.53-H/2;
   const vx=clamp(x-w*.35,0,full-w); vb=[vx,y,w,H];
   pages.forEach((e,j)=>e.classList.toggle('on',j===p.p)); svgs[p.p].setAttribute('viewBox',vb.join(' '));
   const m=marks[p.p];m.setAttribute('x',x-6);m.setAttribute('y',s.y-30);m.setAttribute('width',42);m.setAttribute('height',s.h+60);
@@ -137,37 +167,48 @@ function pump(){ if(!playing)return; const t=now(), end=loop?lb*barS:END, ahead=
   if(voices.length>90)voices=voices.slice(-60);
   if(t>=end){hush();if(loop)rebase((la-1)*barS);else{toggle(false);jump(0)}}
 }
+const label=s=>{$('playt').textContent=s;$('play').setAttribute('aria-label',s)};
 async function toggle(on=!playing){
-  if(on){ if(!ac){$('play').textContent='载入…';ac=new(window.AudioContext||webkitAudioContext)();master=ac.createDynamicsCompressor();const v=ac.createGain();v.gain.value=.9;v.connect(master);master.connect(ac.destination);const m=master;master=v;await load(ac)}
+  if(on){ if(!ac){label('载入…');document.body.classList.add('loading');if(navigator.audioSession)navigator.audioSession.type='playback';ac=new(window.AudioContext||webkitAudioContext)();ac.resume();master=ac.createDynamicsCompressor();const v=ac.createGain();v.gain.value=.9;v.connect(master);master.connect(ac.destination);const m=master;master=v;await load(ac);document.body.classList.remove('loading')}
     await ac.resume(); if(loop&&(pos<(la-1)*barS||pos>=lb*barS-.01))pos=(la-1)*barS; playing=true;rebase(pos)}
   else{pos=now();playing=false;if(ac)hush()}
-  $('play').textContent=playing?'暂停':'播放';
+  label(playing?'暂停':'播放');document.body.classList.toggle('playing',playing);
 }
 function jump(p){if(ac)hush();rebase(p);show()}
 
 /* ---------- controls ---------- */
+const fill=r=>r.style.setProperty('--p',(r.value-r.min)/(r.max-r.min)*100+'%');
 const seek=$('seek');seek.max=END;$('by').textContent=D.by;
-function show(){const t=now();draw(t);follow(t);if(document.activeElement!==seek||playing)seek.value=t;$('where').textContent=`第 ${Math.min(D.bars,Math.floor(t/barS+1e-4)+1)} / ${D.bars} 小节`}
-function speed(){const t=now();rate=$('speed').value/100;if(playing){hush();rebase(t)}$('sv').textContent=`${$('speed').value}%  ♩=${Math.round(D.tempo*rate)}`}
-const setHand=h=>{only=h;range(h);size();document.querySelectorAll('#hands button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.h===h));if(playing){const t=now();hush();rebase(t)}show()};
+function show(){const t=now();draw(t);follow(t);if(document.activeElement!==seek||playing){seek.value=t;fill(seek)}$('where').textContent=`${tall?'':'第 '}${Math.min(D.bars,Math.floor(t/barS+1e-4)+1)} / ${D.bars} 小节`}
+function speed(){const t=now();rate=$('speed').value/100;if(playing){hush();rebase(t)}$('sv').textContent=`${$('speed').value}%  ♩=${Math.round(D.tempo*rate)}`;$('cs').textContent=$('speed').value+'%';fill($('speed'))}
+const setHand=h=>{only=h;size();document.querySelectorAll('#hands button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.h===h));if(playing){const t=now();hush();rebase(t)}show()};
 for(const [id,v] of [['la',la],['lb',lb]]){$(id).innerHTML=Array.from({length:D.bars},(_,i)=>`<option>${i+1}</option>`).join('');$(id).value=v}
 const setLoop=()=>{la=+$('la').value;lb=+$('lb').value;if(lb<la){lb=la;$('lb').value=lb}};
-$('la').onchange=$('lb').onchange=()=>{setLoop();loop=true;$('loop').setAttribute('aria-pressed',true);jump((la-1)*barS)};
-$('loop').onclick=()=>{loop=!loop;$('loop').setAttribute('aria-pressed',loop);if(loop)jump((la-1)*barS)};
+const setOn=v=>{loop=v;$('loop').setAttribute('aria-pressed',v);$('bloop').classList.toggle('on',v);$('cl').textContent=v?`${la}–${lb}`:'关'};
+$('la').onchange=$('lb').onchange=()=>{setLoop();setOn(true);jump((la-1)*barS)};
+$('loop').onclick=()=>{setOn(!loop);if(loop)jump((la-1)*barS)};
 $('met').onclick=()=>{met=!met;$('met').setAttribute('aria-pressed',met);mb=Math.ceil(now()/BEAT)};
-$('play').onclick=()=>toggle();$('speed').oninput=speed;seek.oninput=()=>jump(+seek.value);
+$('play').onclick=()=>toggle();$('speed').oninput=speed;seek.oninput=()=>{jump(+seek.value);fill(seek)};
 const step=d=>jump(clamp(Math.floor(now()/barS+1e-3)+d,0,D.bars-1)*barS);
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 $('hands').onclick=e=>{if(e.target.dataset.h)setHand(+e.target.dataset.h)};
 addEventListener('keydown',e=>{if(/SELECT|INPUT/.test(e.target.tagName)&&e.code!=='Space')return;
   if(e.code==='Space'){e.preventDefault();toggle()}else if(e.code==='ArrowLeft')step(-1);else if(e.code==='ArrowRight')step(1)});
+// on a phone, speed and loop live in small panels above the bar
+for(const k of ['speed','loop'])$('b'+k).onclick=()=>panel($('p'+k).classList.contains('open')?'':k);
+function panel(k){for(const q of ['speed','loop']){$('p'+q).classList.toggle('open',q===k);$('b'+q).setAttribute('aria-expanded',q===k)}}
+$('view').addEventListener('click',e=>{if(document.querySelector('.pop.open')){panel('');e.stopPropagation()}},true);
+cv.onclick=()=>toggle();
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing&&matchMedia('(pointer:coarse)').matches)toggle(false)});
 const ro=new ResizeObserver(()=>{size();show()});
 if(location.hash==='#video')document.body.classList.add('video');
-size();speed();setHand(0);jump(0);ro.observe($('stage'));
+setOn(false);size();speed();setHand(0);jump(0);ro.observe($('view'));
 setInterval(pump,25);(function f(){if(playing)show();requestAnimationFrame(f)})();
 
 /* ---------- hooks for tools/make_video.py and tests ---------- */
-window.player={END,N,HANDS,now,renderAt(t){pos=t;show()},toggle,async wav(speed){
+window.player={END,N,HANDS,now,
+  hidden:()=>N.filter(n=>{const v=views.find(v=>!v.h||v.h===n.h);if(!v)return false;const x=keyX(n.m),l=v.cam(n.t);return x-WHITE/2<l-1||x+WHITE/2>l+v.w/v.s+1}).length,       // strokes outside the picture
+  renderAt(t){pos=t;show()},toggle,async wav(speed){
   const tail=2,a=new OfflineAudioContext(1,Math.ceil((END/speed+tail)*44100),44100);await load(a);const v=a.createGain();v.gain.value=.5;v.connect(a.destination);
   N.forEach(n=>n.v&&tone(a,v,n,n.t/speed,(n.end-n.t)/speed));const d=(await a.startRendering()).getChannelData(0);let pk=0;for(const x of d)pk=Math.max(pk,Math.abs(x));
   const i=new Int16Array(d.length);for(let j=0;j<d.length;j++)i[j]=d[j]/pk*29000;const u=new Uint8Array(i.buffer);let s='';for(let j=0;j<u.length;j+=32768)s+=String.fromCharCode(...u.subarray(j,j+32768));return btoa(s)}};

@@ -27,14 +27,19 @@ def check(name):
         pg.click("#next")
         assert abs(now() - (bar_s if len(T.RH) > 1 else 0)) < .01, "next-bar button"
         pg.click("#met"), pg.click('#hands [data-h="1"]'), pg.click('#hands [data-h="0"]')
-        for w, h, tag in ((1280, 800, "wide"), (390, 780, "phone")):
+        for w, h, tag in ((1280, 800, "wide"), (390, 700, "phone"), (360, 560, "small-phone"), (844, 390, "sideways")):
             pg.set_viewport_size({"width": w, "height": h})
             pg.wait_for_timeout(150)
-            assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"{tag} layout overflows"
+            cut = pg.evaluate("[...document.querySelectorAll('header, #sheet, #stage, footer, footer button, footer input')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1 || r.bottom > innerHeight + 1) || r.height < 0 }).map(e => e.id || e.tagName)")
+            assert not cut, f"{tag}: outside the screen: {cut}"
+            assert pg.evaluate("document.querySelector('#sheet').clientHeight") > 80, f"{tag}: no room for the sheet"
+            for h in ("1", "2", "0"):
+                pg.click(f'#hands [data-h="{h}"]')
+                assert not (n := pg.evaluate("player.hidden()")), f"{tag}: {n} strokes happen outside the picture (hands {h})"
             pg.screenshot(path=T.work / f"check-{tag}.png")
         b.close()
     assert not errors, errors
     pdf = pymupdf.open(T.out / f"{name}.pdf")
     for i, page in enumerate(pdf, 1):
         page.get_pixmap(dpi=130).save(T.work / f"page-{i}.png")
-    print(f"player ok (rate {rate:.2f}, no page errors) | screenshots check-wide.png, check-phone.png and {len(pdf)} proof pages page-N.png in {T.work}")
+    print(f"player ok (rate {rate:.2f}, no page errors) | screenshots check-*.png and {len(pdf)} proof pages page-N.png in {T.work}")
