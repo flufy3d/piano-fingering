@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>__TITLE__</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+__HEAD__<style>
+__CSS__</style>
+</head>
+<body>
+<header><h1>__TITLE__</h1><p id="by"></p><p id="where"></p>__NAV__</header>
+<div id="sheet" aria-label="乐谱,点击跳转">__SVG__</div>
+<div id="stage"><canvas id="c" role="img" aria-label="键盘与左右手手指动画"></canvas></div>
+<footer>
+<input id="seek" type="range" min="0" step="0.1" value="0" aria-label="进度">
+<div class="row">
+<div class="g"><button id="play">播放</button><button id="prev" aria-label="上一小节">‹ 小节</button><button id="next" aria-label="下一小节">小节 ›</button></div>
+<div class="g"><label for="speed">速度</label><input id="speed" type="range" min="25" max="120" step="5" value="60"><output id="sv"></output></div>
+<div class="g seg" id="hands"><button data-h="2">左手</button><button data-h="0">双手</button><button data-h="1">右手</button></div>
+<div class="g"><button id="loop" aria-pressed="false">循环</button><select id="la" aria-label="循环起始小节"></select>到<select id="lb" aria-label="循环结束小节"></select></div>
+<div class="g"><button id="met" aria-pressed="false">节拍器</button></div>
+</div>
+</footer>
+<script id="data" type="application/json">__DATA__</script>
+<script id="samples" type="application/json">__SAMPLES__</script>
+<script>
+{
+__JS__}
+</script>
+</body>
+</html>

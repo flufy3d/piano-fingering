@@ -1,0 +1,29 @@
+:root{color-scheme:dark;--blue:#1747a6;--deep:#0e3380;--ink:#fff;--soft:#cfdcf8;--rh:#ff6f52;--lh:#5fd9b8}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--blue);color:var(--ink);font:16px/1.4 "Inter","Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;display:flex;flex-direction:column;overflow-x:clip}
+header{padding:12px max(16px,2vw) 10px;display:flex;flex-wrap:wrap;gap:2px 18px;align-items:baseline}
+h1{font:700 clamp(24px,3vw,34px)/1.05 Georgia,"Songti SC","SimSun",serif;margin:0}
+header p{margin:0;color:var(--soft);font-size:14px}
+#where{margin-left:auto;font-variant-numeric:tabular-nums}
+#sheet{background:#fff;height:clamp(150px,36vh,330px);flex:none;overflow:hidden;cursor:pointer;position:relative}
+#sheet .page{display:none;height:100%}#sheet .page.on{display:block}
+#sheet svg{width:100%;height:100%;display:block}
+#stage{flex:1;min-height:210px;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#seek{width:100%;margin:0;height:20px;accent-color:var(--rh);display:block}
+footer{background:var(--deep);padding:4px max(16px,2vw) 12px}
+.row{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.g{display:flex;align-items:center;gap:6px}
+button,select{font:inherit;color:#fff;background:#2a5cc4;border:0;border-radius:8px;height:44px;padding:0 14px;cursor:pointer}
+select{padding:0 8px}
+button:hover{background:#3a6cd6}
+button[aria-pressed=true]{background:#fff;color:var(--deep)}
+#play{background:var(--rh);color:#2a0b03;font-weight:700;min-width:96px}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.seg button{border-radius:0}.seg button:first-child{border-radius:8px 0 0 8px}.seg button:last-child{border-radius:0 8px 8px 0}.seg{gap:1px}
+#speed{width:clamp(110px,14vw,190px);accent-color:#fff;height:44px}
+output{min-width:7.5em;font-variant-numeric:tabular-nums}
+@media(max-width:600px){#sheet{height:180px}#stage{min-height:190px}}
+.video footer{display:none}.video #sheet{height:282px}
+nav{display:flex;gap:16px;font-size:14px}nav a{color:#fff;text-underline-offset:3px;padding:6px 0}

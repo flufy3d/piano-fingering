@@ -1,0 +1,9 @@
+# scans of the printed edition and downloaded references stay on this computer (copyright)
+songs/*/source/
+songs/*/reference/
+# rebuilt by pf build / pf video; the public copy is docs/
+songs/*/output/
+
+.venv/
+node_modules/
+__pycache__/
